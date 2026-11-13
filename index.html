@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>For the Love: mood wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Roboto+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ground:#ebe7df;
+  --panel:#f9f6f0;
+  --ink:#1f1f21;
+  --ink-dim:rgba(31,31,33,.64);
+  --line:rgba(31,31,33,.2);
+  --ember:#eb5a35;
+  --scrim:rgba(217,211,201,.55);
+  --grain-op:.07;
+  --tile-rest:.94;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#1f1f21;
+    --panel:#29292c;
+    --ink:#f9f6f0;
+    --ink-dim:rgba(249,246,240,.6);
+    --line:rgba(249,246,240,.18);
+    --ember:#eb5a35;
+    --scrim:rgba(10,12,16,.62);
+    --grain-op:.14;
+    --tile-rest:.8;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#1f1f21;
+  --panel:#29292c;
+  --ink:#f9f6f0;
+  --ink-dim:rgba(249,246,240,.6);
+  --line:rgba(249,246,240,.18);
+  --ember:#eb5a35;
+  --scrim:rgba(10,12,16,.62);
+  --grain-op:.14;
+  --tile-rest:.8;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ground);color:var(--ink)}
+body{font-family:"Montserrat","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body.idle{cursor:none}
+
+.stage{position:fixed;inset:0;overflow:hidden}
+.world{
+  position:absolute;left:50%;top:50%;
+  transform-origin:0 0;will-change:transform;overflow:hidden;
+  opacity:0;transition:opacity 2.6s ease;
+}
+.world::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:linear-gradient(90deg,var(--ground),transparent 5%,transparent 95%,var(--ground)),linear-gradient(180deg,var(--ground),transparent 7%,transparent 93%,var(--ground))}
+.world.ready{opacity:1}
+.col{position:absolute;top:0;height:100%}
+.track{display:flex;flex-direction:column;gap:var(--gap);will-change:transform;animation:drift var(--dur) linear infinite;animation-delay:var(--delay)}
+.track.down{animation-direction:reverse}
+@keyframes drift{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,var(--shift),0)}}
+.paused .track,.lb-open .track{animation-play-state:paused}
+
+.tile{
+  position:relative;flex:none;width:100%;overflow:hidden;border-radius:2px;
+  border:0;padding:0;margin:0;background:#0a0b0e;cursor:zoom-in;
+  opacity:var(--tile-rest);
+  transition:opacity .7s ease;
+}
+.tile:hover,.tile:focus-visible{opacity:1;filter:none}
+.tile:focus-visible{outline:1px solid var(--ember);outline-offset:3px}
+.media{position:absolute;inset:0;background-size:cover;background-position:center}
+.media img,.media video{width:100%;height:100%;object-fit:cover;display:block}
+.tile.loop .media.ph{inset:-14%;animation:breathe 16s ease-in-out infinite alternate}
+@keyframes breathe{from{transform:translate3d(-5%,2%,0) scale(1)}to{transform:translate3d(5%,-2%,0) scale(1.08)}}
+.tile.loop::after{content:"";position:absolute;top:9px;right:9px;width:5px;height:5px;border-radius:50%;background:var(--ember);opacity:.85}
+
+.grain{
+  position:fixed;inset:-60%;pointer-events:none;z-index:3;opacity:var(--grain-op);mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:grain .9s steps(5) infinite;
+}
+@keyframes grain{
+  0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}
+  60%{transform:translate(-2%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}
+}
+.vignette{position:fixed;inset:0;pointer-events:none;z-index:2;
+  background:radial-gradient(ellipse 75% 70% at 50% 50%,transparent 40%,var(--scrim) 100%)}
+
+.intro{
+  position:fixed;inset:0;z-index:5;display:grid;place-content:center;text-align:center;pointer-events:none;
+  background:radial-gradient(ellipse 60% 45% at 50% 50%,var(--scrim),transparent 75%);
+  opacity:0;transition:opacity 2.2s ease;
+}
+.intro.show{opacity:1}
+.intro h1{
+  margin:0;font-family:"Montserrat","Helvetica Neue",Arial,sans-serif;font-weight:500;text-transform:uppercase;
+  font-size:clamp(32px,6.2vw,100px);line-height:1;letter-spacing:.2em;padding-left:.2em;
+  text-shadow:0 2px 40px rgba(0,0,0,.35);
+}
+.intro p{margin:1.6em 0 0;font:400 clamp(11px,.95vw,14px)/1.4 "Roboto Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em;color:var(--ink-dim)}
+
+.mark{
+  position:fixed;z-index:4;left:clamp(18px,3vw,44px);
+  bottom:calc(clamp(16px,3.2vh,36px) + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;gap:4px;opacity:0;transition:opacity 1.8s ease;pointer-events:none;
+}
+.mark.show{opacity:1}
+.mark-title{display:flex;align-items:center;gap:12px;font-family:"Montserrat","Helvetica Neue",Arial,sans-serif;font-weight:500;text-transform:uppercase;font-size:clamp(12px,1vw,15px);letter-spacing:.22em}
+.mark-sub{font:400 12px/1.4 "Roboto Mono",ui-monospace,Menlo,monospace;color:var(--ink-dim);transition:opacity .8s ease}
+.glyph{width:26px;height:26px;flex:none;color:var(--ember)}
+
+.controls{
+  position:fixed;z-index:4;right:clamp(14px,3vw,40px);
+  bottom:calc(clamp(12px,3vh,32px) + env(safe-area-inset-bottom,0px));
+  display:flex;gap:4px;transition:opacity .9s ease;
+}
+body.idle .controls{opacity:0}
+.controls button:disabled{opacity:.35;cursor:default;background:none!important;color:var(--ink-dim)!important}
+.controls button,.lightbox button,.editor button{
+  font:400 12px/1 "Roboto Mono",ui-monospace,Menlo,monospace;color:var(--ink-dim);background:none;border:0;
+  padding:10px 12px;border-radius:3px;cursor:pointer;transition:color .3s ease,background .3s ease;
+}
+.controls button:hover,.lightbox button:hover,.editor button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.controls button:focus-visible,.lightbox button:focus-visible,.editor button:focus-visible{outline:1px solid var(--ember);outline-offset:2px;color:var(--ink)}
+
+.lightbox{
+  position:fixed;inset:0;z-index:10;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--ground) 92%,transparent);
+  opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s linear .6s;
+}
+.lightbox.open{opacity:1;visibility:visible;transition:opacity .6s ease}
+.lightbox figure{margin:0;display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+.lb-media{position:relative;overflow:hidden;border-radius:2px;background:#0a0b0e;box-shadow:0 30px 90px rgba(0,0,0,.45)}
+.lb-media .media.ph{inset:-14%}
+.lightbox.loop .lb-media .media.ph{animation:breathe 16s ease-in-out infinite alternate}
+.lightbox figcaption{font:400 13px/1.4 "Roboto Mono",ui-monospace,Menlo,monospace;color:var(--ink-dim);min-height:1.2em}
+.lb-close{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:18px}
+.lb-prev,.lb-next{position:absolute;top:50%;transform:translateY(-50%);font-size:28px!important;padding:14px 16px!important}
+.lb-prev{left:10px}.lb-next{right:10px}
+
+/* kaleidoscope units built on the series mark */
+.tile.kal{background:transparent;filter:none}
+.kal-box{position:absolute;left:50%;top:50%;width:320px;height:320px;transform:translate(-50%,-50%) scale(var(--k,1))}
+.kal-spin{position:absolute;inset:0;animation:spin 220s linear infinite}
+.kal.rev .kal-spin{animation-direction:reverse}
+.petal{position:absolute;inset:0;clip-path:path('M160 120 L230 38.8 L223 16 L185 16 C176 16 164 32 160 47 C156 32 144 16 135 16 L97 16 L90 38.8 Z')}
+.hexc{position:absolute;inset:0;clip-path:polygon(194.6px 140px,160px 120px,125.4px 140px,125.4px 180px,160px 200px,194.6px 180px)}
+.mirror{position:absolute;inset:0}
+.kmedia{position:absolute;left:40px;top:-20px;width:240px;height:180px;background-size:cover;background-position:center;animation:turn 19s ease-in-out infinite alternate}
+.hexc .kmedia{left:100px;top:100px;width:120px;height:120px}
+.kmedia img{width:100%;height:100%;object-fit:cover;display:block}
+@keyframes turn{from{transform:translate3d(-24px,-14px,0) scale(1.05)}to{transform:translate3d(24px,14px,0) scale(1.2)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tile.kal:not(.on) *{animation-play-state:paused}
+.paused .stage .kal *,.lb-open .stage .kal *{animation-play-state:paused}
+.lb-media.kal-lb{background:transparent;box-shadow:none;overflow:visible}
+.intro .kal-hero{position:relative;width:clamp(150px,24vh,260px);aspect-ratio:1;margin:0 auto 2.4vh}
+
+.far .kal-spin,.far .kmedia,.far .tile.loop .media.ph{animation-play-state:paused}
+/* quotes */
+.tile.qt{background:transparent;filter:none}
+.media.quote{display:flex;flex-direction:column;justify-content:center;gap:.85em;padding:1em .9em 1em .15em;text-align:left;font-size:var(--qfs,22px)}
+.media.quote::before,.qcue::before{content:"";display:block;width:1.15em;height:.75em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 26'%3E%3Cpath fill='%23EB5A35' d='M2 1h10l8 9 8-9h10l1 4-19 20L1 5z'/%3E%3C/svg%3E") no-repeat left center/contain}
+.media.quote blockquote{margin:0;font:400 1em/1.38 "Montserrat","Helvetica Neue",Arial,sans-serif;color:var(--ink);text-wrap:pretty}
+.media.quote cite{font:normal 400 .54em/1.4 "Roboto Mono",ui-monospace,Menlo,monospace;color:var(--ink-dim)}
+.lb-media.q-lb{background:transparent;box-shadow:none;overflow:visible}
+.lb-media.q-lb .media{position:relative;inset:auto;font-size:clamp(28px,4.2vw,58px);padding:0}
+.lb-media.q-lb cite{display:none}
+.qscrim{position:fixed;left:0;right:0;bottom:0;height:60vh;z-index:3;pointer-events:none;background:linear-gradient(0deg,rgba(0,0,0,.55),transparent);opacity:0;transition:opacity 1.6s ease}
+.qscrim.show{opacity:1}
+.qcue{position:fixed;z-index:4;left:clamp(24px,8vw,140px);right:24px;bottom:calc(clamp(96px,17vh,190px) + env(safe-area-inset-bottom,0px));pointer-events:none;color:#f3ebdf;opacity:0;transform:translateY(10px);transition:opacity 1.4s ease,transform 2s ease}
+.qcue.show{opacity:1;transform:none}
+.qcue p{margin:0;max-width:min(19ch,84vw);font:400 clamp(24px,2.9vw,44px)/1.25 "Montserrat","Helvetica Neue",Arial,sans-serif;text-shadow:0 2px 30px rgba(0,0,0,.55),0 1px 3px rgba(0,0,0,.4);text-wrap:balance}
+.qcue::before{width:44px;height:28px;margin-bottom:18px}
+.qcue span{display:block;margin-top:18px;font:400 13px/1.4 "Roboto Mono",ui-monospace,Menlo,monospace;color:rgba(243,235,223,.78);text-shadow:0 1px 10px rgba(0,0,0,.6)}
+
+/* editor drawer */
+.editor{
+  position:fixed;z-index:12;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--panel);color:var(--ink);
+  padding:calc(20px + env(safe-area-inset-top,0px)) 22px calc(28px + env(safe-area-inset-bottom,0px));overflow-y:auto;
+  transform:translateX(100%);visibility:hidden;box-shadow:-30px 0 80px rgba(0,0,0,.35);
+  transition:transform .5s cubic-bezier(.2,.7,.2,1),visibility 0s linear .5s;
+}
+.editor.open{transform:none;visibility:visible;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.ed-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.ed-head h2{margin:0;font:500 14px/1.2 "Montserrat","Helvetica Neue",Arial,sans-serif;text-transform:uppercase;letter-spacing:.2em}
+.drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:34px 16px;border:1px dashed var(--line);border-radius:4px;cursor:pointer;text-align:center;transition:border-color .3s ease,background .3s ease}
+.drop:hover,.drop.over,.drop:focus-within{border-color:var(--ember);background:color-mix(in srgb,var(--ember) 7%,transparent)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.drop-title{font:400 17px/1.3 "Montserrat","Helvetica Neue",Arial,sans-serif}
+.drop-sub,.ed-note,.ed-meta{font-size:13px;color:var(--ink-dim)}
+.ed-note{margin:10px 0 0;line-height:1.5}
+.queue{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.queue li{display:flex;justify-content:space-between;gap:12px}
+.q-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-st{color:var(--ink-dim);flex:none;text-align:right;max-width:60%}
+.q-st.err{color:var(--ember)}
+.ed-meta{margin:22px 0 14px;border-top:1px solid var(--line);padding-top:16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.frames{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}
+.fc{display:flex;flex-direction:column;gap:6px}
+.fc-thumb{aspect-ratio:4/3;background:#0a0b0e;border-radius:2px;overflow:hidden}
+.fc-thumb img,.fc-thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.fc-cap{font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--line);padding:5px 0;width:100%}
+.fc-cap::placeholder{color:var(--ink-dim)}
+.fc-cap:focus{outline:none;border-bottom-color:var(--ember)}
+.fc-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink-dim)}
+.fc-row label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.fc-row input{accent-color:var(--ember)}
+.editor .fc-row button{padding:6px 8px;font-size:12px}
+.editor .fc-row button.confirm{color:var(--ember)}
+
+.qsec{margin-top:36px;border-top:1px solid var(--line);padding-top:22px}
+.qsec h3{margin:0 0 6px;font:500 13px/1.2 "Montserrat","Helvetica Neue",Arial,sans-serif;text-transform:uppercase;letter-spacing:.2em}
+.qadd{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.fld{font:inherit;font-size:14px;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--line);padding:8px 0;width:100%}
+textarea.fld{resize:vertical;line-height:1.45;min-height:3.2em}
+.fld::placeholder{color:var(--ink-dim)}
+.fld:focus{outline:none;border-bottom-color:var(--ember)}
+.editor button.primary{align-self:flex-start;margin-top:4px;color:var(--ink);border:1px solid var(--line);padding:11px 16px}
+.editor button.primary:hover{border-color:var(--ember)}
+.qlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:24px}
+.qlist li{display:flex;flex-direction:column;gap:4px}
+
+.signin{display:flex;flex-direction:column;gap:12px}
+.signin[hidden],#editBody[hidden]{display:none}
+.si-err{margin:0;font-size:13px;color:var(--ember);min-height:1.2em}
+.ed-foot{margin:28px 0 0;border-top:1px solid var(--line);padding-top:10px}
+
+@media (prefers-reduced-motion: reduce){
+  .track,.grain,.tile.loop .media.ph,.lightbox.loop .lb-media .media.ph,.kal-spin,.kmedia{animation:none!important}
+  .world,.intro,.mark,.editor{transition-duration:.01s}
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<main class="stage" id="stage" aria-label="Mood wall of frames from the series">
+  <div class="world" id="world"></div>
+</main>
+<div class="vignette" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="qscrim" id="qScrim" aria-hidden="true"></div>
+<div class="qcue" id="qCue" aria-live="polite"><p id="qText"></p><span id="qBy"></span></div>
+
+<div class="intro" id="intro">
+  <div class="kal-hero" id="kalHero" aria-hidden="true"></div>
+  <h1>For the Love</h1>
+  <p>A documentary series</p>
+</div>
+
+<div class="mark" id="mark">
+  <span class="mark-title"><svg class="glyph" viewBox="0 0 320 320" fill="currentColor" aria-hidden="true"><path id="lp" d="M160 120 L230 38.8 L223 16 L185 16 C176 16 164 32 160 47 C156 32 144 16 135 16 L97 16 L90 38.8 Z"/><use href="#lp" transform="rotate(60 160 160)"/><use href="#lp" transform="rotate(120 160 160)"/><use href="#lp" transform="rotate(180 160 160)"/><use href="#lp" transform="rotate(240 160 160)"/><use href="#lp" transform="rotate(300 160 160)"/><polygon points="194.6,140 160,120 125.4,140 125.4,180 160,200 194.6,180"/></svg>For the Love</span>
+  <span class="mark-sub" id="markSub">A documentary series</span>
+</div>
+
+<nav class="controls" aria-label="Wall controls">
+  <button id="bEdit" type="button" hidden>Edit wall</button>
+  <button id="bPlay" type="button" title="P">Play loop</button>
+  <button id="bBack" type="button" title="Z or −">Step back</button>
+  <button id="bIn" type="button" title="X or +">Step in</button>
+  <button id="bPause" type="button" title="Space">Pause</button>
+  <button id="bFull" type="button" title="F">Full screen</button>
+</nav>
+
+<div class="lightbox" id="lb" role="dialog" aria-modal="true" aria-label="Frame">
+  <button class="lb-close" id="lbClose" type="button">Close</button>
+  <button class="lb-prev" id="lbPrev" type="button" aria-label="Previous frame">‹</button>
+  <figure>
+    <div class="lb-media" id="lbMedia"></div>
+    <figcaption id="lbCap"></figcaption>
+  </figure>
+  <button class="lb-next" id="lbNext" type="button" aria-label="Next frame">›</button>
+</div>
+
+<aside class="editor" id="editor" aria-label="Edit the wall">
+  <header class="ed-head"><h2>Edit the wall</h2><button type="button" id="edClose">Done</button></header>
+  <form class="signin" id="signin">
+    <p class="ed-note">Sign in with your Bearwalk team account to add or change frames and quotes.</p>
+    <input class="fld" type="email" id="siEmail" autocomplete="username" placeholder="Email" aria-label="Email" required>
+    <input class="fld" type="password" id="siPass" autocomplete="current-password" placeholder="Password" aria-label="Password" required>
+    <button type="submit" class="primary" id="siBtn">Sign in</button>
+    <p class="si-err" id="siErr" role="alert"></p>
+  </form>
+  <div id="editBody" hidden>
+    <label class="drop" id="drop">
+      <input type="file" id="fileIn" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm">
+      <span class="drop-title">Drop stills or clips here</span>
+      <span class="drop-sub">or click to choose files</span>
+    </label>
+    <p class="ed-note">Stills: JPG, PNG or WebP. Anything larger than 2400&nbsp;px is resized for you. Clips: MP4 or WebM, silent, up to 20&nbsp;MB each.</p>
+    <ul class="queue" id="queue"></ul>
+    <div class="ed-meta"><span id="edCount"></span><span id="edWho"></span></div>
+    <ul class="frames" id="frameList"></ul>
+    <section class="qsec" aria-labelledby="qHead">
+      <h3 id="qHead">Quotes</h3>
+      <p class="ed-note">Quotes sit among the frames and fade in during the Play loop’s close-ups. Lines of 8 to 20 words read best.</p>
+      <form class="qadd" id="qAdd">
+        <textarea class="fld" id="qNewText" rows="3" placeholder="Quote" aria-label="New quote" required></textarea>
+        <input class="fld" id="qNewBy" placeholder="Who said it, and which episode" aria-label="Attribution">
+        <button type="submit" class="primary">Add quote</button>
+      </form>
+      <p class="ed-meta" id="qCount"></p>
+      <ul class="qlist" id="qList"></ul>
+    </section>
+    <p class="ed-foot"><button type="button" id="signOut">Sign out</button></p>
+  </div>
+</aside>
+
+<script>
+const $ = id => document.getElementById(id);
+
+/* ---------- placeholder frames, shown until real ones are added ---------- */
+const PLACEHOLDERS = [];
+(function makePlaceholders(){
+  let seed = 7;
+  const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const pals = [
+    ['#231617','#9e3b25','#eb5a35'],['#1f1f21','#285880','#5aafba'],['#2a4430','#325e44','#dce06e'],
+    ['#4a3355','#be3a75','#d2b0d6'],['#231617','#8a6c34','#f0a24a'],['#1f1f21','#898b80','#f9f6f0'],
+    ['#521a35','#9e3b25','#f0a24a'],['#2a4430','#4c5730','#d2b0d6'],
+  ];
+  const ars = [2.39, 1.78, 1.78, 1.5, 0.8, 0.8, 1, 0.5625];
+  const kinds = ['dusk','fog','window','water','figure','dusk','fog','water'];
+  const scene = (k, p) => {
+    const [d,m,l] = p; const x = 20 + r()*60, hz = 48 + r()*22;
+    switch(k){
+      case 'dusk': return `radial-gradient(circle at ${x}% ${hz-5}%, ${l}cc 0%, ${l}00 ${16+r()*12}%), linear-gradient(180deg, ${d} 0%, ${m} ${hz-10}%, ${l}aa ${hz}%, ${d} ${hz+1}%, #07080a 100%)`;
+      case 'fog': { const a = 3+r()*6, b = a + 10 + r()*24;
+        return `linear-gradient(180deg, ${l}66 0%, transparent 62%), repeating-linear-gradient(90deg, rgba(5,6,8,.55) 0 ${a}px, transparent ${a}px ${b}px), linear-gradient(180deg, ${m}, ${d})`; }
+      case 'window': return `radial-gradient(ellipse 20% 28% at ${x}% ${30+r()*30}%, ${l} 0%, ${l}55 32%, transparent 70%), radial-gradient(ellipse at 50% 120%, ${m}88, transparent 60%), ${d}`;
+      case 'water': return `repeating-linear-gradient(0deg, ${l}12 0 1px, transparent 1px 7px), linear-gradient(180deg, ${m} 0%, ${l}99 ${hz}%, ${d} ${hz+.6}%, #06070a 100%)`;
+      default: return `radial-gradient(ellipse 9% 24% at ${x}% 84%, #050607 0 62%, transparent 64%), radial-gradient(ellipse 3.6% 5% at ${x}% 55%, #050607 0 88%, transparent 92%), radial-gradient(circle at ${x}% 42%, ${l} 0%, ${m} 28%, ${d} 72%)`;
+    }
+  };
+  let s = 0, l = 0;
+  for(let i = 0; i < 40; i++){
+    const loop = i % 5 === 3; const n = loop ? ++l : ++s;
+    PLACEHOLDERS.push({ type:'placeholder', loop, ar: ars[Math.floor(r()*ars.length)],
+      bg: scene(kinds[Math.floor(r()*kinds.length)], pals[Math.floor(r()*pals.length)]),
+      caption: loop ? `Loop ${String(n).padStart(2,'0')}, waiting for a clip` : `Still ${String(n).padStart(2,'0')}, waiting for an image` });
+  }
+  [4, 11, 19, 27, 34].forEach(src => PLACEHOLDERS.push({ type:'kaleido', of:src, ar:1,
+    caption:`Kaleidoscope of ${PLACEHOLDERS[src].caption.split(',')[0].toLowerCase()}` }));
+})();
+
+/* quotes from the series: placeholder lines until the real ones are chosen */
+const SAMPLE_QUOTES = [
+  { text:'You don’t choose what you love. You just keep showing up for it.', by:'Speaker name, Episode 1' },
+  { text:'Some days the work is the only thing that makes sense.', by:'Speaker name, Episode 2' },
+  { text:'I didn’t know it would take my whole life. I’d do it again tomorrow.', by:'Speaker name, Episode 3' },
+  { text:'Love is mostly patience. Nobody tells you that part.', by:'Speaker name, Episode 1' },
+  { text:'We were never trying to be remembered. We were just trying to get it right.', by:'Speaker name, Episode 4' },
+  { text:'It’s the small things. It was always the small things.', by:'Speaker name, Episode 2' },
+  { text:'You give it everything, and somehow it gives you more back.', by:'Speaker name, Episode 5' },
+];
+SAMPLE_QUOTES.forEach((q, i) => { q.onWall = i % 2 === 0; });
+let QUOTES = SAMPLE_QUOTES;
+const quoteFrames = () => QUOTES.filter(q => q.onWall !== false).map(q => ({ type:'quote', text:q.text, by:q.by, caption:q.by,
+  ar: q.text.length > 110 ? .8 : q.text.length > 62 ? 1.02 : 1.3 }));
+
+let FRAMES = [...PLACEHOLDERS, ...quoteFrames()];
+let realCount = 0;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const world = $('world'), markSub = $('markSub');
+let W = 0, H = 0, layoutKey = '';
+
+function mediaEl(f, full){
+  const m = document.createElement('div'); m.className = 'media';
+  if(f.type === 'image'){ const img = new Image(); img.src = (!full && f.thumb) || f.src; img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; m.appendChild(img); }
+  else if(f.type === 'video'){ const v = document.createElement('video'); v.src = f.src; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata'; m.appendChild(v); }
+  else if(f.type === 'quote'){
+    m.classList.add('quote');
+    const bq = document.createElement('blockquote'); bq.textContent = f.text;
+    const by = document.createElement('cite'); by.textContent = f.by;
+    m.append(bq, by);
+  }
+  else { m.classList.add('ph'); m.style.background = f.bg; }
+  return m;
+}
+function fill(el, f){
+  if(f.type === 'image'){ const img = new Image(); img.src = f.thumb || f.src; img.alt = ''; img.decoding = 'async'; el.appendChild(img); }
+  else el.style.background = f.bg;
+}
+function kalEl(src){
+  const box = document.createElement('div'); box.className = 'kal-box';
+  const spin = document.createElement('div'); spin.className = 'kal-spin'; box.appendChild(spin);
+  for(let k = 0; k < 6; k++){
+    const p = document.createElement('div'); p.className = 'petal'; p.style.transform = `rotate(${k*60}deg)`;
+    const mir = document.createElement('div'); mir.className = 'mirror'; if(k % 2) mir.style.transform = 'scaleX(-1)';
+    const m = document.createElement('div'); m.className = 'kmedia'; fill(m, src);
+    mir.appendChild(m); p.appendChild(mir); spin.appendChild(p);
+  }
+  const h = document.createElement('div'); h.className = 'hexc';
+  const hm = document.createElement('div'); hm.className = 'kmedia'; fill(hm, src); h.appendChild(hm); spin.appendChild(h);
+  return box;
+}
+
+/* ---------- the wall ---------- */
+let io, kio, rateS = -1, isFar = false;
+const vis = new Set();
+function build(force){
+  const narrow = innerWidth < 700;
+  const key = narrow ? 'n' : 'w';
+  if(key === layoutKey && !force) return;
+  layoutKey = key;
+  world.textContent = '';
+  rateS = -1; vis.clear();
+  if(io) io.disconnect();
+  if(kio) kio.disconnect();
+  kio = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('on', e.isIntersecting)));
+  io = new IntersectionObserver(es => es.forEach(e => {
+    const v = e.target;
+    if(e.isIntersecting){ vis.add(v); if(!isFar) v.play().catch(()=>{}); }
+    else { vis.delete(v); v.pause(); }
+  }), {threshold:.05});
+
+  const cw = narrow ? 168 : 280, gap = narrow ? 10 : 16, cols = narrow ? 12 : 16;
+  W = cols*(cw+gap) - gap; H = narrow ? 2400 : 3200;
+  world.style.width = W+'px'; world.style.height = H+'px';
+  world.style.setProperty('--gap', gap+'px');
+  world.style.setProperty('--qfs', (cw * .078)+'px');
+
+  let cursor = 0;
+  for(let c = 0; c < cols; c++){
+    const col = document.createElement('div');
+    col.className = 'col'; col.style.left = c*(cw+gap)+'px'; col.style.width = cw+'px';
+    const track = document.createElement('div');
+    track.className = 'track' + (c % 2 ? ' down' : '');
+    const picks = []; let sum = 0;
+    cursor = (cursor + 7) % FRAMES.length;
+    let k = cursor;
+    while(sum < H + 300){ const i = k % FRAMES.length; picks.push(i); sum += cw / FRAMES[i].ar + gap; k += 3; }
+    for(let copy = 0; copy < 2; copy++){
+      for(const i of picks){
+        const f = FRAMES[i];
+        const t = document.createElement('button');
+        t.type = 'button'; t.className = 'tile' + (f.loop || f.type === 'video' ? ' loop' : '') + (f.type === 'quote' ? ' qt' : '');
+        t.style.height = (cw / f.ar)+'px'; t.dataset.i = i;
+        t.setAttribute('aria-label', f.type === 'quote' ? `${f.text} (${f.by})` : (f.caption || (f.type === 'video' ? 'Clip' : 'Still')));
+        if(copy) { t.tabIndex = -1; t.setAttribute('aria-hidden','true'); }
+        if(f.type === 'kaleido'){
+          t.classList.add('kal'); if(c % 2) t.classList.add('rev');
+          const b = kalEl(FRAMES[f.of]); b.style.setProperty('--k', cw/320); t.appendChild(b); kio.observe(t);
+        } else {
+          const m = mediaEl(f); t.appendChild(m);
+          const v = m.querySelector('video'); if(v) io.observe(v);
+        }
+        track.appendChild(t);
+      }
+    }
+    const speed = 11 + Math.random()*10;
+    const dur = sum / speed;
+    track.style.setProperty('--shift', (-sum)+'px');
+    track.style.setProperty('--dur', dur+'s');
+    track.style.setProperty('--delay', (-Math.random()*dur)+'s');
+    col.appendChild(track); world.appendChild(col);
+  }
+}
+build();
+
+/* camera */
+let s = reduce ? 1 : 1.16, sT = 1, stepped = false;
+let px = 0, py = 0, mx = 0, my = 0, driftT = 0, last = performance.now();
+let camX = 0, camY = 0, playing = false, playT = 0, playFrom = null;
+let paused = false, lbOpen = false, edOpen = false;
+const fitScale = () => Math.min(innerWidth / W, innerHeight / H) * 1.12;
+
+/* the presentation loop: t in seconds, s = scale ('fit' is the whole wall),
+   x / y = where the camera looks, as a share of the wall's half-width / half-height */
+const SHOTS = [
+  {t:0,   s:'fit', x:0,    y:0},     // open wide
+  {t:8,   s:'fit', x:0,    y:0},
+  {t:15,  s:2.6,   x:-.38, y:-.18},  // push in close, upper left
+  {t:21,  s:2.72,  x:-.38, y:-.18},  // hold
+  {t:27,  s:2.72,  x:-.13, y:-.18},  // slow pan right to the next frames
+  {t:32,  s:2.8,   x:-.13, y:-.18},  // hold
+  {t:38,  s:1,     x:.08,  y:0},     // ease out to normal
+  {t:44,  s:1.04,  x:.1,   y:.02},
+  {t:50,  s:1.8,   x:.46,  y:.25},   // in again, lower right
+  {t:56,  s:1.86,  x:.46,  y:.25},   // hold
+  {t:63,  s:1.86,  x:.68,  y:.06},   // pan right
+  {t:68,  s:1.9,   x:.68,  y:.06},   // hold
+  {t:76,  s:'fit', x:0,    y:0},     // all the way out
+  {t:82,  s:'fit', x:0,    y:0},
+  {t:90,  s:2.8,   x:.17,  y:-.38},  // closest, top centre
+  {t:96,  s:2.9,   x:.17,  y:-.38},  // hold
+  {t:103, s:2.9,   x:-.21, y:-.38},  // pan left
+  {t:108, s:2.95,  x:-.21, y:-.38},  // hold
+  {t:118, s:'fit', x:0,    y:0},     // long pull back to the whole wall
+  {t:120, s:'fit', x:0,    y:0},
+];
+const TOTAL = SHOTS[SHOTS.length - 1].t;
+const sv = v => v === 'fit' ? fitScale() : v;
+const ease3 = u => u < .5 ? 4*u*u*u : 1 - Math.pow(-2*u + 2, 3) / 2;
+function shotAt(sec){
+  let i = 0; while(i < SHOTS.length - 2 && SHOTS[i+1].t <= sec) i++;
+  const a = SHOTS[i], b = SHOTS[i+1];
+  const u = ease3(Math.min(1, Math.max(0, (sec - a.t) / (b.t - a.t))));
+  const sa = Math.log(sv(a.s)), sb = Math.log(sv(b.s));
+  return { s: Math.exp(sa + (sb - sa) * u), x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
+}
+
+/* quotes surface during the close-up holds of the loop */
+const CUES = [[15.8, 20.6], [63.6, 67.8], [103.6, 107.8]];
+const qCueEl = $('qCue'), qScrim = $('qScrim');
+let cueOn = -1;
+function cueAt(t){
+  let key = -1, qi = 0;
+  if(t !== null && t >= 0 && QUOTES.length){
+    const sec = t % TOTAL, loopN = Math.floor(t / TOTAL);
+    const i = CUES.findIndex(([a, b]) => sec >= a && sec < b);
+    if(i >= 0){ key = loopN * 100 + i; qi = (loopN * CUES.length + i) % QUOTES.length; }
+  }
+  if(key === cueOn) return;
+  cueOn = key;
+  if(key < 0){ qCueEl.classList.remove('show'); qScrim.classList.remove('show'); return; }
+  $('qText').textContent = QUOTES[qi].text; $('qBy').textContent = QUOTES[qi].by;
+  qCueEl.classList.add('show'); qScrim.classList.add('show');
+}
+
+function frame(now){
+  const dt = Math.min(64, now - last); last = now;
+  if(!paused && !lbOpen && !reduce) driftT += dt;
+  const ease = k => 1 - Math.pow(1 - k, dt / 16.7);
+  const dx = Math.sin(driftT/47000)*150 + Math.sin(driftT/17000)*36;
+  const dy = Math.cos(driftT/61000)*90;
+  const tx = (reduce || playing) ? 0 : -mx*60, ty = (reduce || playing) ? 0 : -my*42;
+  px += (tx - px) * ease(.04); py += (ty - py) * ease(.04);
+  if(playing){
+    if(!paused && !lbOpen) playT += dt / 1000;
+    let c;
+    if(playT < 0){
+      const u = ease3(1 + playT / 3.5), b = shotAt(0);
+      const sa = Math.log(playFrom.s), sb = Math.log(b.s);
+      c = { s: Math.exp(sa + (sb - sa) * u), x: playFrom.x + (b.x - playFrom.x) * u, y: playFrom.y + (b.y - playFrom.y) * u };
+    } else c = shotAt(playT % TOTAL);
+    s = sT = c.s; camX = c.x * W / 2; camY = c.y * H / 2;
+    setWide(s <= fitScale() * 1.15);
+    cueAt(playT);
+  } else {
+    cueAt(null);
+    s += (sT - s) * ease(stepped ? .028 : .022);
+    if(stepped){ camX += (0 - camX) * ease(.03); camY += (0 - camY) * ease(.03); }
+  }
+  const ds = Math.min(s, 1) * (playing ? .25 : 1);
+  world.style.transform = `translate3d(${-s*(W/2 + camX) + dx*ds + px}px, ${-s*(H/2 + camY) + dy*ds + py}px, 0) scale(${s})`;
+  const far = s < .6;
+  if(far !== isFar){
+    isFar = far; document.body.classList.toggle('far', far);
+    vis.forEach(v => { if(far) v.pause(); else v.play().catch(()=>{}); });
+  }
+  if(Math.abs(s - rateS) > .03){
+    rateS = s; const r = Math.min(1, 1.1 / s);
+    document.querySelectorAll('.track').forEach(t => t.getAnimations().forEach(a => { a.playbackRate = r; }));
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+addEventListener('pointermove', e => {
+  mx = (e.clientX / innerWidth - .5) * 2; my = (e.clientY / innerHeight - .5) * 2; wake();
+});
+
+/* intro and hero mark */
+const intro = $('intro'), mark = $('mark'), hero = $('kalHero');
+let introDone = false, heroBox = null;
+function endIntro(){ if(introDone) return; introDone = true; intro.classList.remove('show'); setTimeout(()=>mark.classList.add('show'), 900); }
+const sizeHero = () => { if(heroBox) heroBox.style.setProperty('--k', hero.clientWidth / 320); };
+function setHero(){
+  const k = FRAMES.find(f => f.type === 'kaleido');
+  const src = k ? FRAMES[k.of] : FRAMES.find(f => f.type === 'image' || f.type === 'placeholder');
+  hero.textContent = ''; heroBox = null;
+  if(!src) return;
+  heroBox = kalEl(src); hero.appendChild(heroBox); sizeHero();
+}
+setHero();
+addEventListener('resize', sizeHero);
+requestAnimationFrame(() => {
+  world.classList.add('ready');
+  setTimeout(() => {
+    if(introDone) return;
+    intro.classList.add('show');
+    setTimeout(endIntro, 5800);
+  }, 700);
+});
+setTimeout(endIntro, 9000);
+
+/* controls */
+const bBack = $('bBack'), bIn = $('bIn'), bPause = $('bPause'), bFull = $('bFull'), bEdit = $('bEdit');
+const stage = $('stage');
+const defaultSub = markSub.textContent;
+const frameCount = () => realCount || PLACEHOLDERS.filter(f => f.type !== 'kaleido' && f.type !== 'quote').length;
+const countText = () => `${frameCount()} ${frameCount() === 1 ? 'frame' : 'frames'} gathered so far`;
+const levels = () => [fitScale(), 1, 1.8, 2.8];
+let level = 1;
+function applyScale(target){
+  const L = levels();
+  sT = Math.max(L[0], Math.min(L[L.length-1], target));
+  if(reduce) s = sT;
+  let best = 0;
+  L.forEach((v, i) => { if(Math.abs(Math.log(v/sT)) < Math.abs(Math.log(L[best]/sT))) best = i; });
+  level = best;
+  bBack.disabled = sT <= L[0] + .001;
+  bIn.disabled = sT >= L[L.length-1] - .001;
+  setWide(sT <= L[0] * 1.15);
+}
+let subT;
+function setWide(wide){
+  if(wide === stepped) return;
+  stepped = wide;
+}
+function setLevel(n){ endIntro(); const L = levels(); applyScale(L[Math.max(0, Math.min(L.length-1, n))]); }
+function togglePause(){ paused = !paused; document.body.classList.toggle('paused', paused); bPause.textContent = paused ? 'Play' : 'Pause'; }
+function toggleFull(){
+  try{ if(!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }catch(e){}
+}
+if(!document.fullscreenEnabled) bFull.hidden = true;
+document.addEventListener('fullscreenchange', () => { bFull.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
+const bPlay = $('bPlay');
+function startPlay(){
+  if(lbOpen) closeLb(); if(edOpen) closeEd(); endIntro();
+  if(paused) togglePause();
+  playFrom = { s, x: camX / (W/2), y: camY / (H/2) }; playT = -3.5; playing = true;
+  bPlay.textContent = 'Stop loop';
+}
+function stopPlay(){
+  if(!playing) return; playing = false;
+  bPlay.textContent = 'Play loop';
+  applyScale(s);
+}
+bPlay.onclick = () => playing ? stopPlay() : startPlay();
+bBack.onclick = () => { stopPlay(); setLevel(level - 1); };
+bIn.onclick = () => { stopPlay(); setLevel(level + 1); };
+bPause.onclick = togglePause; bFull.onclick = toggleFull;
+applyScale(1);
+addEventListener('wheel', e => {
+  if(lbOpen || edOpen) return;
+  e.preventDefault(); stopPlay(); endIntro(); wake();
+  applyScale(sT * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)));
+}, { passive:false });
+addEventListener('resize', () => { build(); if(stepped) applyScale(fitScale()); });
+
+let idleTimer;
+function wake(){ document.body.classList.remove('idle'); clearTimeout(idleTimer); idleTimer = setTimeout(()=>{ if(!lbOpen && !edOpen) document.body.classList.add('idle'); }, 2600); }
+wake();
+
+/* lightbox */
+const lb = $('lb'), lbMedia = $('lbMedia'), lbCap = $('lbCap');
+let cur = 0, opener = null;
+function show(i){
+  cur = (i + FRAMES.length) % FRAMES.length;
+  const f = FRAMES[cur];
+  const w = Math.min(innerWidth*.84, innerHeight*.74*f.ar);
+  lbMedia.style.width = w+'px'; lbMedia.style.height = (w/f.ar)+'px';
+  lbMedia.textContent = '';
+  lbMedia.classList.toggle('kal-lb', f.type === 'kaleido');
+  lbMedia.classList.toggle('q-lb', f.type === 'quote');
+  if(f.type === 'kaleido'){ const b = kalEl(FRAMES[f.of]); b.style.setProperty('--k', w/320); lbMedia.appendChild(b); }
+  else if(f.type === 'quote'){ lbMedia.style.width = Math.min(innerWidth * .8, 980)+'px'; lbMedia.style.height = 'auto'; lbMedia.appendChild(mediaEl(f)); }
+  else {
+    const m = mediaEl(f, true); lbMedia.appendChild(m);
+    const v = m.querySelector('video'); if(v){ v.preload = 'auto'; v.play().catch(()=>{}); }
+  }
+  lb.classList.toggle('loop', !!f.loop);
+  lbCap.textContent = f.caption || '';
+}
+function openLb(i, el){ opener = el; endIntro(); show(i); lbOpen = true; document.body.classList.add('lb-open'); document.body.classList.remove('idle'); lb.classList.add('open'); $('lbClose').focus(); }
+function closeLb(){ lbOpen = false; document.body.classList.remove('lb-open'); lb.classList.remove('open'); setTimeout(()=>{ if(!lbOpen) lbMedia.textContent=''; }, 600); if(opener) opener.focus({preventScroll:true}); }
+stage.addEventListener('click', e => {
+  if(edOpen){ closeEd(); return; }
+  const t = e.target.closest('.tile'); if(t){ stopPlay(); openLb(+t.dataset.i, t); } else endIntro();
+});
+$('lbClose').onclick = closeLb;
+$('lbPrev').onclick = () => show(cur - 1);
+$('lbNext').onclick = () => show(cur + 1);
+lb.addEventListener('click', e => { if(e.target === lb) closeLb(); });
+
+addEventListener('keydown', e => {
+  wake();
+  if(e.target.closest && e.target.closest('input,textarea')) return;
+  if(edOpen){ if(e.key === 'Escape') closeEd(); return; }
+  if(lbOpen){
+    if(e.key === 'Escape') closeLb();
+    else if(e.key === 'ArrowRight') show(cur + 1);
+    else if(e.key === 'ArrowLeft') show(cur - 1);
+    return;
+  }
+  if(e.target.closest && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+  if(e.key === ' '){ e.preventDefault(); togglePause(); }
+  else if(e.key === 'z' || e.key === 'Z' || e.key === '-'){ stopPlay(); setLevel(level - 1); }
+  else if(e.key === 'x' || e.key === 'X' || e.key === '+' || e.key === '='){ stopPlay(); setLevel(level + 1); }
+  else if(e.key === 'p' || e.key === 'P'){ playing ? stopPlay() : startPlay(); }
+  else if(e.key === 'f' || e.key === 'F') toggleFull();
+});
+
+/* ---------- saved frames and quotes (Supabase) and the editor ---------- */
+const cfg = window.MOODWALL_CONFIG || {};
+const configured = cfg.supabaseUrl && !/YOUR-/.test(cfg.supabaseUrl) && cfg.supabaseAnonKey && !/YOUR-/.test(cfg.supabaseAnonKey);
+const sb = (window.supabase && configured) ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+const BUCKET = cfg.bucket || 'mood-wall';
+const urlFor = path => sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+let docs = [], qdocs = [], loaded = false, rebuildT, session = null;
+const editor = $('editor'), drop = $('drop'), fileIn = $('fileIn'), queue = $('queue');
+const frameList = $('frameList'), edCount = $('edCount'), edWho = $('edWho');
+const signin = $('signin'), editBody = $('editBody'), qList = $('qList'), qCount = $('qCount');
+
+function applyDocs(){
+  const real = docs.filter(d => d.path);
+  if(real.length){
+    const list = real.map(d => ({ type: d.kind === 'video' ? 'video' : 'image', src: urlFor(d.path),
+      thumb: d.thumb ? urlFor(d.thumb) : null,
+      ar: d.ar || 1.78, caption: d.caption || '', loop: d.kind === 'video' }));
+    real.forEach((d, i) => { if(d.kind !== 'video' && d.kaleido) list.push({ type:'kaleido', of:i, ar:1,
+      caption: d.caption ? `${d.caption}, as a kaleidoscope` : '' }); });
+    list.push(...quoteFrames());
+    FRAMES = list; realCount = real.length;
+  } else { FRAMES = [...PLACEHOLDERS, ...quoteFrames()]; realCount = 0; }
+  clearTimeout(rebuildT);
+  rebuildT = setTimeout(() => {
+    if(lbOpen) closeLb();
+    build(true); setHero();
+  }, 300);
+  renderList();
+}
+function applyQuotes(){
+  const real = qdocs.filter(q => (q.text || '').trim());
+  QUOTES = real.length
+    ? real.map(q => ({ text: q.text.trim(), by: (q.attribution || '').trim(), onWall: q.on_wall !== false }))
+    : SAMPLE_QUOTES;
+  applyDocs();
+  renderQuotes();
+}
+
+async function loadFrames(){
+  if(!sb) return;
+  const { data, error } = await sb.from('frames').select('*').order('sort_order', { ascending: true });
+  if(error){ edCount.textContent = 'Saved frames couldn\u2019t load. Reload the page to try again.'; return; }
+  loaded = true; docs = data || []; applyDocs();
+  if(session) backfillThumbs();
+}
+async function loadQuotes(){
+  if(!sb) return;
+  const { data, error } = await sb.from('quotes').select('*').order('sort_order', { ascending: true });
+  if(!error){ qdocs = data || []; applyQuotes(); }
+}
+let lfT, lqT;
+const framesSoon = () => { clearTimeout(lfT); lfT = setTimeout(loadFrames, 400); };
+const quotesSoon = () => { clearTimeout(lqT); lqT = setTimeout(loadQuotes, 400); };
+
+function updateEditUi(){
+  bEdit.hidden = !sb || !(session || location.hash === '#edit');
+  signin.hidden = !!session; editBody.hidden = !session;
+  edWho.textContent = session ? session.user.email : '';
+}
+
+(async () => {
+  if(!sb) return;
+  loadQuotes(); loadFrames();
+  sb.channel('wall-live')
+    .on('postgres_changes', { event:'*', schema:'public', table:'frames' }, framesSoon)
+    .on('postgres_changes', { event:'*', schema:'public', table:'quotes' }, quotesSoon)
+    .subscribe();
+  const { data } = await sb.auth.getSession(); session = data.session;
+  sb.auth.onAuthStateChange((_e, s) => { session = s; updateEditUi(); renderList(); renderQuotes(); if(s) backfillThumbs(); });
+  updateEditUi();
+  if(location.hash === '#edit') setTimeout(openEd, 1200);
+})();
+addEventListener('hashchange', () => { updateEditUi(); if(location.hash === '#edit') openEd(); });
+
+signin.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('siBtn'), err = $('siErr');
+  btn.disabled = true; btn.textContent = 'Signing in'; err.textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('siEmail').value.trim(), password: $('siPass').value });
+  btn.disabled = false; btn.textContent = 'Sign in';
+  if(error) err.textContent = 'That email and password didn\u2019t match.';
+  else $('siPass').value = '';
+});
+$('signOut').onclick = () => sb.auth.signOut();
+
+function openEd(){ if(edOpen || !sb) return; stopPlay(); edOpen = true; endIntro(); editor.classList.add('open'); document.body.classList.remove('idle'); renderList(); renderQuotes(); (session ? $('edClose') : $('siEmail')).focus(); }
+function closeEd(){ edOpen = false; editor.classList.remove('open'); drop.classList.remove('over'); bEdit.focus({preventScroll:true}); }
+bEdit.onclick = openEd;
+$('edClose').onclick = closeEd;
+
+function removeButton(onConfirm, onFail){
+  const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = 'Remove';
+  let armT;
+  rm.addEventListener('click', () => {
+    if(!rm.classList.contains('confirm')){
+      rm.classList.add('confirm'); rm.textContent = 'Remove for good?';
+      armT = setTimeout(() => { rm.classList.remove('confirm'); rm.textContent = 'Remove'; }, 4000);
+      return;
+    }
+    clearTimeout(armT); rm.disabled = true; rm.textContent = 'Removing';
+    onConfirm().catch(() => { rm.disabled = false; rm.classList.remove('confirm'); rm.textContent = 'Remove'; onFail(); });
+  });
+  return rm;
+}
+
+/* frames list */
+let listDirty = false;
+function renderList(){
+  if(!edOpen || !session) return;
+  const a = document.activeElement;
+  if(a && a.classList && a.classList.contains('fc-cap') && frameList.contains(a)){ listDirty = true; return; }
+  listDirty = false;
+  const real = docs.filter(d => d.path);
+  if(loaded || real.length) edCount.textContent = real.length
+    ? `${real.length} ${real.length === 1 ? 'frame' : 'frames'} on the wall`
+    : 'Nothing added yet, so the wall is showing placeholder frames.';
+  frameList.textContent = '';
+  [...real].reverse().forEach(d => {
+    const li = document.createElement('li'); li.className = 'fc';
+    const th = document.createElement('div'); th.className = 'fc-thumb';
+    if(d.kind === 'video'){ const v = document.createElement('video'); v.src = urlFor(d.path) + '#t=0.5'; v.muted = true; v.preload = 'metadata'; v.playsInline = true; th.appendChild(v); }
+    else { const img = new Image(); img.src = urlFor(d.thumb || d.path); img.alt = ''; img.loading = 'lazy'; th.appendChild(img); }
+    const cap = document.createElement('input');
+    cap.className = 'fc-cap'; cap.placeholder = 'Caption (optional)'; cap.value = d.caption || ''; cap.setAttribute('aria-label', 'Caption');
+    cap.addEventListener('change', () => saveField(d.id, { caption: cap.value.trim() }));
+    cap.addEventListener('keydown', e => { if(e.key === 'Enter') cap.blur(); });
+    cap.addEventListener('blur', () => { if(listDirty) setTimeout(renderList, 0); });
+    const row = document.createElement('div'); row.className = 'fc-row';
+    if(d.kind === 'video'){ const sp = document.createElement('span'); sp.textContent = 'Loop clip'; row.appendChild(sp); }
+    else {
+      const lab = document.createElement('label'); const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = !!d.kaleido;
+      cb.addEventListener('change', () => saveField(d.id, { kaleido: cb.checked }));
+      lab.append(cb, 'Kaleidoscope'); row.appendChild(lab);
+    }
+    row.appendChild(removeButton(() => removeFrame(d), () => { edCount.textContent = 'That frame couldn\u2019t be removed. Try again.'; }));
+    li.append(th, cap, row); frameList.appendChild(li);
+  });
+}
+async function saveField(id, data){
+  const { error } = await sb.from('frames').update(data).eq('id', id);
+  if(error) edCount.textContent = 'That change didn\u2019t save. Try again.';
+  else { const d = docs.find(x => x.id === id); if(d) Object.assign(d, data); applyDocs(); }
+}
+async function removeFrame(d){
+  const { error } = await sb.from('frames').delete().eq('id', d.id);
+  if(error) throw error;
+  sb.storage.from(BUCKET).remove(d.thumb ? [d.path, d.thumb] : [d.path]);
+  docs = docs.filter(x => x.id !== d.id); applyDocs();
+}
+
+/* quotes list */
+let qDirty = false;
+async function saveQuote(id, data){
+  const { error } = await sb.from('quotes').update(data).eq('id', id);
+  if(error) qCount.textContent = 'That change didn\u2019t save. Try again.';
+  else { const q = qdocs.find(x => x.id === id); if(q) Object.assign(q, data); applyQuotes(); }
+}
+function renderQuotes(){
+  if(!edOpen || !session) return;
+  const a = document.activeElement;
+  if(a && qList.contains(a) && a.classList.contains('fld')){ qDirty = true; return; }
+  qDirty = false; qList.textContent = '';
+  qCount.textContent = qdocs.length
+    ? `${qdocs.length} ${qdocs.length === 1 ? 'quote' : 'quotes'}`
+    : 'No quotes added yet, so the wall is showing sample lines.';
+  [...qdocs].reverse().forEach(q => {
+    const li = document.createElement('li');
+    const tx = document.createElement('textarea');
+    tx.className = 'fld'; tx.rows = 2; tx.value = q.text || ''; tx.setAttribute('aria-label', 'Quote');
+    tx.addEventListener('change', () => saveQuote(q.id, { text: tx.value.trim() }));
+    const by = document.createElement('input');
+    by.className = 'fld'; by.value = q.attribution || ''; by.placeholder = 'Who said it, and which episode'; by.setAttribute('aria-label', 'Attribution');
+    by.addEventListener('change', () => saveQuote(q.id, { attribution: by.value.trim() }));
+    by.addEventListener('keydown', e => { if(e.key === 'Enter') by.blur(); });
+    [tx, by].forEach(el => el.addEventListener('blur', () => { if(qDirty) setTimeout(renderQuotes, 0); }));
+    const row = document.createElement('div'); row.className = 'fc-row';
+    const lab = document.createElement('label'); const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = q.on_wall !== false;
+    cb.addEventListener('change', () => saveQuote(q.id, { on_wall: cb.checked }));
+    lab.append(cb, 'On the wall'); row.appendChild(lab);
+    row.appendChild(removeButton(async () => {
+      const { error } = await sb.from('quotes').delete().eq('id', q.id);
+      if(error) throw error;
+      qdocs = qdocs.filter(x => x.id !== q.id); applyQuotes();
+    }, () => { qCount.textContent = 'That quote couldn\u2019t be removed. Try again.'; }));
+    li.append(tx, by, row); qList.appendChild(li);
+  });
+}
+$('qAdd').addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = $('qNewText').value.trim(), attribution = $('qNewBy').value.trim();
+  if(!text || !sb || !session) return;
+  const btn = e.target.querySelector('button'); btn.disabled = true;
+  const { error } = await sb.from('quotes').insert({ text, attribution, on_wall: true, sort_order: Date.now() });
+  btn.disabled = false;
+  if(error){ qCount.textContent = 'That quote didn\u2019t save. Try again.'; return; }
+  $('qNewText').value = ''; $('qNewBy').value = '';
+  loadQuotes();
+});
+
+/* uploads */
+const OK_IMG = ['image/jpeg','image/png','image/webp','image/gif'], OK_VID = ['video/mp4','video/webm'];
+const EXT = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif', 'video/mp4':'mp4', 'video/webm':'webm' };
+const msg = text => ({ code: 'local', message: text });
+function errText(e){
+  if(e && e.code === 'local') return e.message;
+  const t = String((e && (e.message || e.error)) || '') + ' ' + String((e && e.statusCode) || '');
+  if(/maximum allowed size|too large|413/i.test(t)) return 'Over 20 MB. Export a shorter or more compressed version.';
+  if(/row-level security|403|unauthori[sz]ed|jwt/i.test(t)) return 'Your account can\u2019t add frames. Sign in with a team email.';
+  if(/mime|type/i.test(t)) return 'This file type isn\u2019t supported. Use JPG, PNG, WebP, MP4 or WebM.';
+  return 'Upload failed. Add it again.';
+}
+async function prepImage(file){
+  let bmp;
+  try{ bmp = await createImageBitmap(file); }catch(e){ throw msg('This image couldn\u2019t be read. Export it as a JPG and add it again.'); }
+  const ar = bmp.width / bmp.height, long = Math.max(bmp.width, bmp.height);
+  if(file.type === 'image/gif' || (long <= 2400 && file.size <= 3.5*1024*1024)){ if(bmp.close) bmp.close(); return { blob:file, ar, type:file.type }; }
+  const sc = Math.min(1, 2400 / long);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width*sc)); c.height = Math.max(1, Math.round(bmp.height*sc));
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height); if(bmp.close) bmp.close();
+  const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', .86));
+  if(!blob) throw msg('This image couldn\u2019t be prepared. Export it as a JPG and add it again.');
+  return { blob, ar, type:'image/jpeg' };
+}
+/* a lighter copy of each still for the wall; the full one is kept for close-ups */
+async function makeThumb(blob){
+  const bmp = await createImageBitmap(blob);
+  const sc = Math.min(1, 1100 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width*sc)); c.height = Math.max(1, Math.round(bmp.height*sc));
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height); if(bmp.close) bmp.close();
+  const out = await new Promise(res => c.toBlob(res, 'image/jpeg', .82));
+  if(!out) throw new Error('thumb'); return out;
+}
+let backfillBusy = false; const tried = new Set();
+async function backfillThumbs(){
+  if(backfillBusy || !session) return; backfillBusy = true;
+  try{
+    for(const d of docs.filter(x => x.kind !== 'video' && x.path && !x.thumb && !tried.has(x.id))){
+      tried.add(d.id);
+      try{
+        const r = await fetch(urlFor(d.path)); if(!r.ok) continue;
+        const b = await r.blob(); if(b.type === 'image/gif') continue;
+        const tp = d.path.replace(/\.[a-z0-9]+$/i, '') + '-wall.jpg';
+        const up = await sb.storage.from(BUCKET).upload(tp, await makeThumb(b), { contentType:'image/jpeg', cacheControl:'31536000', upsert:true });
+        if(up.error) continue;
+        await sb.from('frames').update({ thumb: tp }).eq('id', d.id);
+      }catch(e){}
+    }
+  } finally { backfillBusy = false; }
+}
+function videoAr(file){
+  return new Promise(res => {
+    const v = document.createElement('video'); const u = URL.createObjectURL(file);
+    const done = ar => { URL.revokeObjectURL(u); res(ar); };
+    v.preload = 'metadata'; v.muted = true;
+    v.onloadedmetadata = () => done(v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16/9);
+    v.onerror = () => done(16/9);
+    v.src = u;
+  });
+}
+function queueRow(name){
+  const li = document.createElement('li');
+  const n = document.createElement('span'); n.className = 'q-name'; n.textContent = name;
+  const st = document.createElement('span'); st.className = 'q-st'; st.textContent = 'Waiting';
+  li.append(n, st); queue.appendChild(li); return li;
+}
+function setRow(li, text, isErr){
+  const st = li.querySelector('.q-st'); st.textContent = text; st.classList.toggle('err', !!isErr);
+  if(text === 'Added') setTimeout(() => li.remove(), 4000);
+}
+let chain = Promise.resolve();
+function handleFiles(fileList){
+  if(!sb || !session){ openEd(); return; }
+  const files = [...fileList]; if(!files.length) return;
+  openEd();
+  files.forEach(f => { const row = queueRow(f.name); chain = chain.then(() => uploadOne(f, row)); });
+  chain = chain.then(loadFrames);
+}
+async function uploadOne(file, row){
+  try{
+    let blob = file, ar, kind, type = file.type;
+    if(OK_IMG.includes(type)){ kind = 'image'; setRow(row, 'Preparing'); ({ blob, ar, type } = await prepImage(file)); }
+    else if(OK_VID.includes(type)){
+      kind = 'video';
+      if(file.size > 20*1024*1024) throw msg('Over 20 MB. Export a shorter or more compressed clip.');
+      ar = await videoAr(file);
+    }
+    else if(type === 'video/quicktime') throw msg('MOV isn\u2019t supported. Export it as an MP4 (H.264).');
+    else throw msg('Not a supported file. Use JPG, PNG, WebP, MP4 or WebM.');
+    setRow(row, 'Uploading');
+    const base = `${kind}s/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const path = `${base}.${EXT[type] || 'bin'}`;
+    const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: type, cacheControl: '31536000', upsert: false });
+    if(up.error) throw up.error;
+    let thumb = null;
+    if(kind === 'image' && type !== 'image/gif'){
+      try{
+        const tp = `${base}-wall.jpg`;
+        const tu = await sb.storage.from(BUCKET).upload(tp, await makeThumb(blob), { contentType:'image/jpeg', cacheControl:'31536000', upsert:false });
+        if(!tu.error) thumb = tp;
+      }catch(e){}
+    }
+    const ins = await sb.from('frames').insert({ kind, path, thumb, ar: Math.round(ar*1000)/1000, caption: '', kaleido: false, sort_order: Date.now() });
+    if(ins.error){ sb.storage.from(BUCKET).remove(thumb ? [path, thumb] : [path]); throw ins.error; }
+    setRow(row, 'Added');
+  }catch(e){ setRow(row, errText(e), true); }
+}
+fileIn.addEventListener('change', () => { handleFiles(fileIn.files); fileIn.value = ''; });
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+addEventListener('dragover', e => {
+  if(!sb || !session || !hasFiles(e)) return;
+  e.preventDefault(); openEd(); drop.classList.add('over');
+});
+addEventListener('dragleave', e => { if(!e.relatedTarget) drop.classList.remove('over'); });
+addEventListener('drop', e => {
+  if(!sb || !session || !hasFiles(e)) return;
+  e.preventDefault(); drop.classList.remove('over'); handleFiles(e.dataTransfer.files);
+});
+</script>
+</body>
+</html>
