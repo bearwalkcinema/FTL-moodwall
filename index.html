@@ -16,7 +16,7 @@
   --line:rgba(31,31,33,.2);
   --ember:#eb5a35;
   --scrim:rgba(217,211,201,.55);
-  --grain-op:.07;
+  --grain-op:.04;
   --tile-rest:.94;
   color-scheme:light;
   box-sizing:border-box;
@@ -32,7 +32,7 @@
     --line:rgba(249,246,240,.18);
     --ember:#eb5a35;
     --scrim:rgba(10,12,16,.62);
-    --grain-op:.14;
+    --grain-op:.06;
     --tile-rest:.8;
     color-scheme:dark;
   }
@@ -45,7 +45,7 @@
   --line:rgba(249,246,240,.18);
   --ember:#eb5a35;
   --scrim:rgba(10,12,16,.62);
-  --grain-op:.14;
+  --grain-op:.06;
   --tile-rest:.8;
   color-scheme:dark;
 }
@@ -85,7 +85,7 @@ body.idle{cursor:none}
 .tile.loop::after{content:"";position:absolute;top:9px;right:9px;width:5px;height:5px;border-radius:50%;background:var(--ember);opacity:.85}
 
 .grain{
-  position:fixed;inset:-60%;pointer-events:none;z-index:3;opacity:var(--grain-op);mix-blend-mode:overlay;
+  position:fixed;inset:-60%;pointer-events:none;z-index:3;opacity:var(--grain-op);
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   animation:grain .9s steps(5) infinite;
 }
@@ -379,7 +379,13 @@ let W = 0, H = 0, layoutKey = '';
 function mediaEl(f, full){
   const m = document.createElement('div'); m.className = 'media';
   if(f.type === 'image'){ const img = new Image(); img.src = (!full && f.thumb) || f.src; img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; m.appendChild(img); }
-  else if(f.type === 'video'){ const v = document.createElement('video'); v.src = f.src; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'metadata'; m.appendChild(v); }
+  else if(f.type === 'video'){
+    const v = document.createElement('video');
+    v.muted = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.loop = true;
+    v.preload = full ? 'auto' : 'none';
+    if(f.thumb) v.poster = f.thumb;
+    v.src = f.src; m.appendChild(v);
+  }
   else if(f.type === 'quote'){
     m.classList.add('quote');
     const bq = document.createElement('blockquote'); bq.textContent = f.text;
@@ -556,7 +562,7 @@ function frame(now){
   }
   const ds = Math.min(s, 1) * (playing ? .25 : 1);
   world.style.transform = `translate3d(${-s*(W/2 + camX) + dx*ds + px}px, ${-s*(H/2 + camY) + dy*ds + py}px, 0) scale(${s})`;
-  const far = s < .6;
+  const far = s < .85;
   if(far !== isFar){
     isFar = far; document.body.classList.toggle('far', far);
     vis.forEach(v => { if(far) v.pause(); else v.play().catch(()=>{}); });
@@ -825,7 +831,7 @@ function renderList(){
   [...real].reverse().forEach(d => {
     const li = document.createElement('li'); li.className = 'fc';
     const th = document.createElement('div'); th.className = 'fc-thumb';
-    if(d.kind === 'video'){ const v = document.createElement('video'); v.src = urlFor(d.path) + '#t=0.5'; v.muted = true; v.preload = 'metadata'; v.playsInline = true; th.appendChild(v); }
+    if(d.kind === 'video' && !d.thumb){ const v = document.createElement('video'); v.muted = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'metadata'; v.src = urlFor(d.path) + '#t=0.5'; th.appendChild(v); }
     else { const img = new Image(); img.src = urlFor(d.thumb || d.path); img.alt = ''; img.loading = 'lazy'; th.appendChild(img); }
     const cap = document.createElement('input');
     cap.className = 'fc-cap'; cap.placeholder = 'Caption (optional)'; cap.value = d.caption || ''; cap.setAttribute('aria-label', 'Caption');
@@ -943,32 +949,63 @@ async function makeThumb(blob){
   const out = await new Promise(res => c.toBlob(res, 'image/jpeg', .82));
   if(!out) throw new Error('thumb'); return out;
 }
+const withTimeout = (p, ms, text) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(msg(text)), ms))]);
+/* reads a clip's shape and grabs a still from it; never waits more than 10 seconds */
+function videoInfo(src){
+  return new Promise(res => {
+    const isUrl = typeof src === 'string';
+    const u = isUrl ? src : URL.createObjectURL(src);
+    const v = document.createElement('video');
+    let done = false, ar = 16/9;
+    const finish = blob => {
+      if(done) return; done = true; clearTimeout(t);
+      v.removeAttribute('src'); try{ v.load(); }catch(e){} v.remove();
+      if(!isUrl) URL.revokeObjectURL(u);
+      res({ ar, poster: blob || null });
+    };
+    const t = setTimeout(() => finish(null), 10000);
+    v.muted = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto';
+    if(isUrl) v.crossOrigin = 'anonymous';
+    v.style.cssText = 'position:fixed;left:-9999px;top:0;width:4px;height:4px;opacity:0;pointer-events:none';
+    v.onloadedmetadata = () => {
+      if(v.videoWidth && v.videoHeight) ar = v.videoWidth / v.videoHeight;
+      try{ v.currentTime = Math.min(.5, (v.duration || 1) / 2); }catch(e){ finish(null); }
+    };
+    v.onseeked = () => {
+      try{
+        const sc = Math.min(1, 1100 / Math.max(v.videoWidth, v.videoHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(v.videoWidth*sc)); c.height = Math.max(1, Math.round(v.videoHeight*sc));
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        c.toBlob(b => finish(b), 'image/jpeg', .82);
+      }catch(e){ finish(null); }
+    };
+    v.onerror = () => finish(null);
+    document.body.appendChild(v);
+    v.src = u;
+  });
+}
 let backfillBusy = false; const tried = new Set();
 async function backfillThumbs(){
   if(backfillBusy || !session) return; backfillBusy = true;
   try{
-    for(const d of docs.filter(x => x.kind !== 'video' && x.path && !x.thumb && !tried.has(x.id))){
+    for(const d of docs.filter(x => x.path && !x.thumb && !tried.has(x.id))){
       tried.add(d.id);
       try{
-        const r = await fetch(urlFor(d.path)); if(!r.ok) continue;
-        const b = await r.blob(); if(b.type === 'image/gif') continue;
+        let t;
+        if(d.kind === 'video'){ t = (await videoInfo(urlFor(d.path))).poster; if(!t) continue; }
+        else {
+          const r = await fetch(urlFor(d.path)); if(!r.ok) continue;
+          const b = await r.blob(); if(b.type === 'image/gif') continue;
+          t = await makeThumb(b);
+        }
         const tp = d.path.replace(/\.[a-z0-9]+$/i, '') + '-wall.jpg';
-        const up = await sb.storage.from(BUCKET).upload(tp, await makeThumb(b), { contentType:'image/jpeg', cacheControl:'31536000', upsert:true });
+        const up = await sb.storage.from(BUCKET).upload(tp, t, { contentType:'image/jpeg', cacheControl:'31536000', upsert:true });
         if(up.error) continue;
         await sb.from('frames').update({ thumb: tp }).eq('id', d.id);
       }catch(e){}
     }
   } finally { backfillBusy = false; }
-}
-function videoAr(file){
-  return new Promise(res => {
-    const v = document.createElement('video'); const u = URL.createObjectURL(file);
-    const done = ar => { URL.revokeObjectURL(u); res(ar); };
-    v.preload = 'metadata'; v.muted = true;
-    v.onloadedmetadata = () => done(v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16/9);
-    v.onerror = () => done(16/9);
-    v.src = u;
-  });
 }
 function queueRow(name){
   const li = document.createElement('li');
@@ -990,27 +1027,29 @@ function handleFiles(fileList){
 }
 async function uploadOne(file, row){
   try{
-    let blob = file, ar, kind, type = file.type;
+    let blob = file, ar, kind, type = file.type, poster = null;
     if(OK_IMG.includes(type)){ kind = 'image'; setRow(row, 'Preparing'); ({ blob, ar, type } = await prepImage(file)); }
     else if(OK_VID.includes(type)){
       kind = 'video';
       if(file.size > 20*1024*1024) throw msg('Over 20 MB. Export a shorter or more compressed clip.');
-      ar = await videoAr(file);
+      setRow(row, 'Preparing');
+      const vi = await videoInfo(file); ar = vi.ar; poster = vi.poster;
     }
     else if(type === 'video/quicktime') throw msg('MOV isn\u2019t supported. Export it as an MP4 (H.264).');
     else throw msg('Not a supported file. Use JPG, PNG, WebP, MP4 or WebM.');
     setRow(row, 'Uploading');
     const base = `${kind}s/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const path = `${base}.${EXT[type] || 'bin'}`;
-    const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: type, cacheControl: '31536000', upsert: false });
+    const up = await withTimeout(
+      sb.storage.from(BUCKET).upload(path, blob, { contentType: type, cacheControl: '31536000', upsert: false }),
+      240000, 'Upload timed out. Check your connection, then add it again.');
     if(up.error) throw up.error;
     let thumb = null;
-    if(kind === 'image' && type !== 'image/gif'){
-      try{
-        const tp = `${base}-wall.jpg`;
-        const tu = await sb.storage.from(BUCKET).upload(tp, await makeThumb(blob), { contentType:'image/jpeg', cacheControl:'31536000', upsert:false });
-        if(!tu.error) thumb = tp;
-      }catch(e){}
+    const still = kind === 'image' ? (type === 'image/gif' ? null : await makeThumb(blob).catch(() => null)) : poster;
+    if(still){
+      const tp = `${base}-wall.jpg`;
+      const tu = await sb.storage.from(BUCKET).upload(tp, still, { contentType:'image/jpeg', cacheControl:'31536000', upsert:false }).catch(() => ({ error: true }));
+      if(!tu.error) thumb = tp;
     }
     const ins = await sb.from('frames').insert({ kind, path, thumb, ar: Math.round(ar*1000)/1000, caption: '', kaleido: false, sort_order: Date.now() });
     if(ins.error){ sb.storage.from(BUCKET).remove(thumb ? [path, thumb] : [path]); throw ins.error; }
