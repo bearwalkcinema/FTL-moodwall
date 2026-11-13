@@ -167,6 +167,9 @@ body.idle .controls{opacity:0}
 .intro .kal-hero{position:relative;width:clamp(150px,24vh,260px);aspect-ratio:1;margin:0 auto 2.4vh}
 
 .far .kal-spin,.far .kmedia,.far .tile.loop .media.ph{animation-play-state:paused}
+.kal-flat{position:absolute;inset:0;animation:spin 220s linear infinite}
+.kal.rev .kal-flat{animation-direction:reverse}
+.kal-flat img{width:100%;height:100%;display:block}
 /* quotes */
 .tile.qt{background:transparent;filter:none}
 .media.quote{display:flex;flex-direction:column;justify-content:center;gap:.85em;padding:1em .9em 1em .15em;text-align:left;font-size:var(--qfs,22px)}
@@ -237,7 +240,7 @@ textarea.fld{resize:vertical;line-height:1.45;min-height:3.2em}
 .ed-foot{margin:28px 0 0;border-top:1px solid var(--line);padding-top:10px}
 
 @media (prefers-reduced-motion: reduce){
-  .track,.grain,.tile.loop .media.ph,.lightbox.loop .lb-media .media.ph,.kal-spin,.kmedia{animation:none!important}
+  .track,.grain,.tile.loop .media.ph,.lightbox.loop .lb-media .media.ph,.kal-spin,.kmedia,.kal-flat{animation:none!important}
   .world,.intro,.mark,.editor{transition-duration:.01s}
 }
 </style>
@@ -413,8 +416,53 @@ function kalEl(src){
   return box;
 }
 
+/* a still image of a kaleidoscope, drawn once per still and reused by every copy on the wall */
+const kalCache = new Map();
+function kalBitmap(src){
+  const key = src.thumb || src.src;
+  if(!kalCache.has(key)) kalCache.set(key, new Promise((res, rej) => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      try{
+        const c = document.createElement('canvas'); c.width = c.height = 640;
+        const g = c.getContext('2d'); g.scale(2, 2);
+        const petal = new Path2D('M160 120 L230 38.8 L223 16 L185 16 C176 16 164 32 160 47 C156 32 144 16 135 16 L97 16 L90 38.8 Z');
+        const hex = new Path2D('M194.6 140 L160 120 L125.4 140 L125.4 180 L160 200 L194.6 180 Z');
+        const cover = (x, y, w, h) => {
+          const r = Math.max(w / im.width, h / im.height), sw = w / r, sh = h / r;
+          g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x, y, w, h);
+        };
+        for(let k = 0; k < 6; k++){
+          g.save(); g.translate(160, 160); g.rotate(k * Math.PI / 3); g.translate(-160, -160);
+          if(k % 2){ g.translate(320, 0); g.scale(-1, 1); }
+          g.clip(petal); cover(40, -20, 240, 180); g.restore();
+        }
+        g.save(); g.clip(hex); cover(100, 100, 120, 120); g.restore();
+        c.toBlob(b => b ? res(URL.createObjectURL(b)) : rej(new Error('kal')), 'image/png');
+      }catch(e){ rej(e); }
+    };
+    im.onerror = () => rej(new Error('kal'));
+    im.src = key;
+  }));
+  return kalCache.get(key);
+}
+function kalFlat(src, k){
+  const box = document.createElement('div'); box.className = 'kal-flat';
+  const img = new Image(); img.alt = ''; img.decoding = 'async'; box.appendChild(img);
+  kalBitmap(src).then(u => { img.src = u; }).catch(() => {
+    box.className = ''; box.textContent = '';
+    const b = kalEl(src); b.style.setProperty('--k', k); box.appendChild(b);
+  });
+  return box;
+}
+
 /* ---------- the wall ---------- */
 let io, kio, rateS = -1, isFar = false;
+const MAX_PLAYING = 6;
+function syncVideos(){
+  let n = 0;
+  vis.forEach(v => { if(!isFar && n < MAX_PLAYING){ n++; v.play().catch(()=>{}); } else v.pause(); });
+}
 const vis = new Set();
 function build(force){
   const narrow = innerWidth < 700;
@@ -426,11 +474,10 @@ function build(force){
   if(io) io.disconnect();
   if(kio) kio.disconnect();
   kio = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('on', e.isIntersecting)));
-  io = new IntersectionObserver(es => es.forEach(e => {
-    const v = e.target;
-    if(e.isIntersecting){ vis.add(v); if(!isFar) v.play().catch(()=>{}); }
-    else { vis.delete(v); v.pause(); }
-  }), {threshold:.05});
+  io = new IntersectionObserver(es => {
+    es.forEach(e => { const v = e.target; if(e.isIntersecting) vis.add(v); else { vis.delete(v); v.pause(); } });
+    syncVideos();
+  }, {threshold:.05});
 
   const cw = narrow ? 168 : 280, gap = narrow ? 10 : 16, cols = narrow ? 12 : 16;
   W = cols*(cw+gap) - gap; H = narrow ? 2400 : 3200;
@@ -458,7 +505,10 @@ function build(force){
         if(copy) { t.tabIndex = -1; t.setAttribute('aria-hidden','true'); }
         if(f.type === 'kaleido'){
           t.classList.add('kal'); if(c % 2) t.classList.add('rev');
-          const b = kalEl(FRAMES[f.of]); b.style.setProperty('--k', cw/320); t.appendChild(b); kio.observe(t);
+          const src = FRAMES[f.of];
+          if(src.type === 'image') t.appendChild(kalFlat(src, cw/320));
+          else { const b = kalEl(src); b.style.setProperty('--k', cw/320); t.appendChild(b); }
+          kio.observe(t);
         } else {
           const m = mediaEl(f); t.appendChild(m);
           const v = m.querySelector('video'); if(v) io.observe(v);
@@ -565,7 +615,7 @@ function frame(now){
   const far = s < .85;
   if(far !== isFar){
     isFar = far; document.body.classList.toggle('far', far);
-    vis.forEach(v => { if(far) v.pause(); else v.play().catch(()=>{}); });
+    syncVideos();
   }
   if(Math.abs(s - rateS) > .03){
     rateS = s; const r = Math.min(1, 1.1 / s);
